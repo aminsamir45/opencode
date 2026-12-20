@@ -6101,6 +6101,7 @@ describe("SessionRunnerLLM", () => {
 
     expect(s.requests[0]?.http?.headers).toEqual({
       "x-opencode-session-id": sessionID,
+      "x-opencode-root-session-id": sessionID,
       "x-session-affinity": sessionID,
       "X-Session-Id": sessionID,
       "User-Agent": App.useragent(App.make()),
@@ -6112,6 +6113,8 @@ describe("SessionRunnerLLM", () => {
 
   scenario("uses parent cache affinity for child model requests", function* (s) {
     const parentID = Session.ID.make("ses_runner_parent")
+    yield* insertSession(otherSessionID)
+    yield* insertSession(parentID, otherSessionID)
 
     yield* s.db
       .update(SessionTable)
@@ -6123,6 +6126,7 @@ describe("SessionRunnerLLM", () => {
 
     expect(s.requests[0]?.http?.headers).toMatchObject({
       "x-opencode-session-id": sessionID,
+      "x-opencode-root-session-id": otherSessionID,
       "x-opencode-parent-session-id": parentID,
       "x-session-affinity": parentID,
       "X-Session-Id": parentID,

@@ -46,6 +46,7 @@ import { MediaLimit } from "./media-limit.js"
 import { SessionModelTransport } from "./model-transport.js"
 import { SessionRunnerModel } from "./runner/model.js"
 import { SessionSchema } from "./schema.js"
+import { SessionStore } from "./store.js"
 import { SessionSystemPrompt } from "./system-prompt.js"
 import { type AttachmentPaths, toLLMMessages } from "./runner/to-llm-message.js"
 import type { SessionMessage } from "./message.js"
@@ -474,6 +475,20 @@ export const layer = Layer.effect(
   Effect.gen(function* () {
     const hooks = yield* PluginHooks.Service
     const transport = yield* SessionModelTransport.Service
+    const store = yield* SessionStore.Service
+    // Forks share cache affinity with their source but start a new subagent tree.
+    const rootID = Effect.fnUntraced(function* (session: SessionSchema.Info) {
+      if (!session.parentID) return session.id
+      const seen = new Set([session.id])
+      let id = session.parentID
+      while (!seen.has(id)) {
+        seen.add(id)
+        const parent = yield* store.get(id)
+        if (!parent?.parentID) return id
+        id = parent.parentID
+      }
+      return session.id
+    })
     const app = yield* App.Service
     const flags = Option.getOrUndefined(yield* Effect.serviceOption(Flag.Service))
     const mediaLimits = Option.getOrUndefined(yield* Effect.serviceOption(MediaLimit.Service))
@@ -540,6 +555,7 @@ export const layer = Layer.effect(
         http: {
           headers: {
             "x-opencode-session-id": session.id,
+            "x-opencode-root-session-id": yield* rootID(session),
             ...(session.parentID ? { "x-opencode-parent-session-id": session.parentID } : {}),
             "x-session-affinity": affinity,
             "X-Session-Id": affinity,
@@ -707,5 +723,5 @@ export const layer = Layer.effect(
 export const node = makeLocationNode({
   service: Service,
   layer,
-  deps: [PluginHooks.node, SessionModelTransport.node, App.node, Flag.node, MediaLimit.node],
+  deps: [PluginHooks.node, SessionModelTransport.node, SessionStore.node, App.node, Flag.node, MediaLimit.node],
 })

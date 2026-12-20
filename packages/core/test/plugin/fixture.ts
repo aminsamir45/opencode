@@ -8,6 +8,7 @@ import { Command } from "@opencode/core/command"
 import { Config } from "@opencode/core/config"
 import { Credential } from "@opencode/core/credential"
 import { Database } from "@opencode/core/database/database"
+import { SessionStore } from "@opencode/core/session/store"
 import { aiHttpClient } from "@opencode/core/effect/app-node-platform"
 import { Environment } from "@opencode/core/environment/index"
 import { FileAccess } from "@opencode/core/file-access"
@@ -128,6 +129,7 @@ export const makePluginTestLayer = (
       Config.node,
       Flag.node,
       Database.node,
+      SessionStore.node,
       Environment.node,
       FileAccess.node,
       Global.node,
